@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAW
+}
+
+enum CryptoNetwork {
+  ERC20
+  BEP20
+  TRC20
+}
+
+model User {
+  id                  Int                   @id @default(autoincrement())
+  username            String                @unique @db.VarChar(255)
+  fullname            String?               @db.VarChar(255)
+  ipAddress           String                @map("ip_address") @db.VarChar(255)
+  role                UserRole              @default(USER)
+  password            String                @db.VarChar(255)
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
+  personalRequests    PersonalRequest[]
+  transactionRequests TransactionRequest[]
+  ledgerTransactions  LedgerTransaction[]
+
+  // Singular table names match legacy `observer.sql` / Navicat (not `users`).
+  @@map("user")
+}
+
+model PersonalRequest {
+  id            Int      @id @default(autoincrement())
+  userId        Int      @map("user_id")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content       String   @db.VarChar(500)
+  status        Int      @default(0) // 0 pending, 1 approved, -1 rejected
+  isUserViewed  Boolean  @default(false) @map("is_user_viewed")
+  isAdminViewed Boolean  @default(false) @map("is_admin_viewed")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([status])
+  @@map("requests")
+}
+
+model TransactionRequest {
+  id              Int                 @id @default(autoincrement())
+  userId          Int                 @map("user_id")
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type            TransactionType
+  amountEncrypted String              @map("amount_encrypted") @db.Text
+  method          CryptoNetwork
+  address         String              @db.VarChar(512)
+  description     String?             @db.VarChar(1000)
+  status          Int                 @default(0)
+  isUserViewed    Boolean             @default(false) @map("is_user_viewed")
+  isAdminViewed   Boolean             @default(false) @map("is_admin_viewed")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+  ledgerEntry     LedgerTransaction?
+
+  @@index([userId])
+  @@index([status])
+  @@map("transaction_requests")
+}
+
+model LedgerTransaction {
+  id              Int                @id @default(autoincrement())
+  userId          Int                @map("user_id")
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requestId       Int                @unique @map("request_id")
+  request         TransactionRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  type            TransactionType
+  amountEncrypted String             @map("amount_encrypted") @db.Text
+  method          CryptoNetwork
+  address         String             @db.VarChar(512)
+  description     String?            @db.VarChar(1000)
+  approvedAt      DateTime           @default(now()) @map("approved_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("transactions")
+}
+
+model Image {
+  id        Int      @id @default(autoincrement())
+  username  String   @db.VarChar(255)
+  ipAddress String   @map("ip_address") @db.VarChar(255)
+  imagePath String   @map("image_path") @db.VarChar(1024)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([username])
+  @@map("image")
+}
